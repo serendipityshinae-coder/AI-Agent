@@ -1,0 +1,426 @@
+{
+  "name": "AI 뉴스 자동 스크랩 로봇",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -432,
+        -144
+      ],
+      "id": "33da6af3-bd2e-4e63-9fd1-b62a855a76b5",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://the-decoder.com/feed/",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -208,
+        -144
+      ],
+      "id": "009e6293-7c4a-414d-aa70-4d87ff8e6917",
+      "name": "뉴스 가져오기"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.link }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -32,
+        -144
+      ],
+      "id": "0da6b2a8-318b-44bb-8b1c-fc6ff9bd98ee",
+      "name": "기사 본문 가져오기",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "body",
+              "cssSelector": ".content-wrapper p"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.3,
+      "position": [
+        112,
+        -144
+      ],
+      "id": "0675941f-3ec9-4757-bea5-71c8f681d133",
+      "name": "HTML",
+      "disabled": true
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        208
+      ],
+      "id": "238e7054-6961-4413-9f19-856ba172502c",
+      "name": "한 건만 고르기"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "cbe4d78b-8fe3-4fac-836a-13f79a4e052c",
+              "leftValue": "={{ $('뉴스 가져오기').item.json.title }}",
+              "rightValue": "AI",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "42e31769-45db-4590-8963-42e33733fd1a",
+              "leftValue": "={{ $('뉴스 가져오기').item.json.contentSnippet }}",
+              "rightValue": "agent",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "2fdfeb71-c765-47db-b7a1-b0ec2f7d9a6e",
+              "leftValue": "={{ $('뉴스 가져오기').item.json.contentSnippet }}",
+              "rightValue": "model",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.4,
+      "position": [
+        -272,
+        96
+      ],
+      "id": "846470e3-1be8-4451-a4bc-91c3866238ef",
+      "name": "AI 기사만 고르기"
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.link }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        -96,
+        432
+      ],
+      "id": "01ef81f7-5d35-4606-ad77-2dd35d3e8e5b",
+      "name": "중복 거르기"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9f600fca-84b2-48bf-8dca-5e0fcca3c5c2",
+              "name": "title",
+              "value": "={{ $json.title }}",
+              "type": "string"
+            },
+            {
+              "id": "fa7d0af0-826b-4df0-861e-4b904f64aa26",
+              "name": "link",
+              "value": "={{ $json.link }}",
+              "type": "string"
+            },
+            {
+              "id": "cde9479b-ca30-42c2-8e9c-72ffdae6bef3",
+              "name": "contentSnippet",
+              "value": "={{ $json.contentSnippet }}",
+              "type": "string"
+            },
+            {
+              "id": "9d90a39b-7345-4c9a-a60d-6baa49014901",
+              "name": "pubDate",
+              "value": "={{ $json.isoDate }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        192,
+        320
+      ],
+      "id": "94be7aad-9323-4e8f-9811-1ad568622708",
+      "name": "필요한 내용 챙기기"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "models/gemini-3-flash-preview"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=AI에 대한 정보를 찾고 있는 사람을 대상으로 새로운 소식을 전달해 주는 역할을 한다. 비전문가와 초보자도 읽고 이해할 수 있도록 친절하게 설명해 주는 말투를 사용한다.\n\n아래 기사 제목과 기사 내용을 바탕으로, 한글로 3문장으로 요약한다. 기사에 없는 내용은 절대 추가하지 않는다. 다만 전문용어나 어려운 내용이 있다면 풀어서 설명하는 것은 허용한다. 기사 내용이 부족해서 3문장이 안 되면 있는 만큼만 쓴다.\n\n요약을 시작하기 전에, 맨 위 한 줄에 핵심 키워드를 영어 해시태그 2~3개로 표시한다. 해시태그가 어려우면 생략해도 된다. 그 아래에 3문장 요약을 쓴다.인사말 없이 결과만 쓴다. \n\n기사 제목:{{ $json.title }}\n기사 내용:{{ $json.contentSnippet }}\n"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        352,
+        288
+      ],
+      "id": "0e575949-7b5a-4e45-a856-ea6bd5d07407",
+      "name": "3줄 요약 부탁하기",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "E93ys86IMVWEIcLY",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "dataSourceId": {
+          "__rl": true,
+          "value": "432f0a2c-b60f-80ca-a053-000b8f9161b4",
+          "mode": "list",
+          "cachedResultName": "432f0a2c-b60f-80ca-a053-000b8f9161b4",
+          "cachedResultUrl": "https://app.notion.com/p/432f0a2cb60f80e4b8fae75c3f90b6b9"
+        },
+        "title": "={{ $('필요한 내용 챙기기').item.json.title }}",
+        "propertiesUi": {
+          "propertyValues": [
+            {
+              "key": "요약|rich_text",
+              "textContent": "={{ $json.content.parts[0].text }}"
+            },
+            {
+              "key": "원문 링크|url",
+              "urlValue": "={{ $('필요한 내용 챙기기').item.json.link }}"
+            },
+            {
+              "key": "발행일시|date",
+              "date": "={{ $('필요한 내용 챙기기').item.json.pubDate }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 3,
+      "position": [
+        656,
+        288
+      ],
+      "id": "50260e2f-0d63-425e-98c4-f5028214f506",
+      "name": "노션 스크랩북에 꽂기",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "notionApi": {
+          "id": "sVqE90LHsFYfLGST",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        448,
+        -416
+      ],
+      "id": "ba6876e4-dd74-48cc-8ee7-982ba62f989c",
+      "name": "문제 알림 벨"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        672,
+        -416
+      ],
+      "id": "482afeb9-bd1d-478e-8cce-7112d5ef348d",
+      "name": "알림 받을 곳"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "뉴스 가져오기",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "뉴스 가져오기": {
+      "main": [
+        [
+          {
+            "node": "기사 본문 가져오기",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "기사 본문 가져오기": {
+      "main": [
+        [
+          {
+            "node": "HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML": {
+      "main": [
+        [
+          {
+            "node": "AI 기사만 고르기",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI 기사만 고르기": {
+      "main": [
+        [
+          {
+            "node": "한 건만 고르기",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "한 건만 고르기": {
+      "main": [
+        [
+          {
+            "node": "중복 거르기",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "중복 거르기": {
+      "main": [
+        [
+          {
+            "node": "필요한 내용 챙기기",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "필요한 내용 챙기기": {
+      "main": [
+        [
+          {
+            "node": "3줄 요약 부탁하기",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3줄 요약 부탁하기": {
+      "main": [
+        [
+          {
+            "node": "노션 스크랩북에 꽂기",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "문제 알림 벨": {
+      "main": [
+        [
+          {
+            "node": "알림 받을 곳",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false,
+    "errorWorkflow": "OyDqHnvbJXIBFSCE"
+  },
+  "versionId": "52f144d2-53fb-4211-a092-d05e487127ad",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "024179d1f9cddfd8e7ede8fa5d157fb5d0a1b9684e0d40a76b4d708e60de51c5"
+  },
+  "nodeGroups": [],
+  "id": "OyDqHnvbJXIBFSCE",
+  "tags": []
+}
